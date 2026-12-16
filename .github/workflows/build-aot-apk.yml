@@ -128,25 +128,19 @@ jobs:
           for path, t in seen.items():
               if os.path.isfile(path): os.utime(path, (t, t))
           PY
-      # Stable signing (SOTTR pattern): persistent keystore from repo
-      # secrets so every APK installs in-place over the previous build
-      # without wiping imported game data. Fail loudly, never ephemeral.
-      - name: Restore stable signing keystore from secrets
-        env:
-          ROTTR_KEYSTORE_BASE64: ${{ secrets.ROTTR_KEYSTORE_BASE64 }}
+      # This per-run key permits installation but not in-place updates.
+      - name: Generate temporary signing keystore
         run: |
-          if [ -z "$ROTTR_KEYSTORE_BASE64" ]; then
-            echo "::error::ROTTR_KEYSTORE_BASE64 secret missing — refusing ephemeral signing key (would break in-place updates)."
-            exit 1
-          fi
           mkdir -p work
-          printf '%s' "$ROTTR_KEYSTORE_BASE64" | base64 -d > work/release.keystore
-          test -s work/release.keystore
-          echo "Stable signing keystore restored ($(stat -c%s work/release.keystore) bytes)."
+          PASSWORD="$(openssl rand -hex 32)"
+          echo "::add-mask::$PASSWORD"
+          keytool -genkeypair -alias rottrrecomp -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=ROTTR temporary CI signing" \
+            -storetype PKCS12 -keystore work/release.keystore \
+            -storepass "$PASSWORD" -keypass "$PASSWORD" -noprompt
+          printf 'ROTTR_KEYSTORE_PASSWORD=%s\n' "$PASSWORD" >> "$GITHUB_ENV"
+          printf 'ROTTR_KEY_PASSWORD=%s\n' "$PASSWORD" >> "$GITHUB_ENV"
       - name: Build AOT-only APK
-        env:
-          ROTTR_KEYSTORE_PASSWORD: ${{ secrets.ROTTR_KEYSTORE_PASSWORD }}
-          ROTTR_KEY_PASSWORD: ${{ secrets.ROTTR_KEY_PASSWORD }}
         run: |
           docker run --rm -v "$PWD:/w" -w /w \
             -e ROTTR_VERSION_CODE=$((1000 + ${{ github.run_number }})) \
