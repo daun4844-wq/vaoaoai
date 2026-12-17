@@ -2,6 +2,15 @@
 name: Build AOT APK
 on:
   workflow_dispatch:
+    inputs:
+      source_archive:
+        description: Project source ZIP
+        required: true
+        type: choice
+        options:
+          - rottr-tecno-camon20pro-src.zip
+          - rottr-storage-permission-src.zip
+        default: rottr-tecno-camon20pro-src.zip
 permissions:
   contents: read
 jobs:
@@ -13,15 +22,17 @@ jobs:
         with:
           fetch-depth: 0
       - name: Extract project source archive
+        env:
+          SOURCE_ARCHIVE: ${{ inputs.source_archive }}
         run: |
           mkdir -p "$RUNNER_TEMP/rottr-source"
-          unzip -q rottr-storage-permission-src.zip -d "$RUNNER_TEMP/rottr-source"
+          unzip -q "$SOURCE_ARCHIVE" -d "$RUNNER_TEMP/rottr-source"
           PROJECT_DIR="$RUNNER_TEMP/rottr-source/rise-of-the-tomb-raider-android-aot-0.2.0"
           test -f "$PROJECT_DIR/tools/build.sh"
           cp .github/workflows/build-aot-apk.yml "$RUNNER_TEMP/build-aot-apk.yml"
           cp -a "$PROJECT_DIR"/. .
           cp "$RUNNER_TEMP/build-aot-apk.yml" .github/workflows/build-aot-apk.yml
-          rm -f rottr-storage-permission-src.zip
+          rm -f rottr-tecno-camon20pro-src.zip rottr-storage-permission-src.zip
       - name: Audit clean tree (zero game files)
         run: python3 tools/audit_clean_tree.py
       - name: Movie bar detector tests (skip-v2)
